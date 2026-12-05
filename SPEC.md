@@ -68,6 +68,8 @@ oscillon-verdict/
   scripts/
     create_accounts.ts    # optional helper: create scout account, fund it
     create_topic.ts       # create HCS topic, print id
+    schedule_window.ts    # ScheduleCreate (no admin key) locking an hourly settlement deadline (§10.1)
+    pnl.ts                # read the topic from the Mirror Node, print the books (§13), optionally submit PNL
 ```
 
 ## 5. Versions and tooling
@@ -144,13 +146,17 @@ SALE    {v,type:"SALE",quote_id,payer,payer_type:"external|self_demo",amount_tin
 QUOTE   {v,type:"QUOTE",id,pool,chain:"base",tickLower,tickUpper,size_usd,start_ts,horizon_h,
          ref_src:"pyth:ETH/USD",settle_sha,verdict,exp_fees_usd,exp_lvr_usd,net_usd,breakeven_volume_usd}
 REFUSE  {v,type:"REFUSE",pool,reason}
-COST    {v,type:"COST",category:"data|compute|hcs",to,amount_tinybar,usd_cents,tx,note}
+COST    {v,type:"COST",category:"data_input|network_hcs|network_schedule|hosting",to,amount_tinybar,usd_cents,tx,note}
+SETTLE_DUE {v,type:"SETTLE_DUE",window_start,window_end,quote_ids_hash}   # submitted by the scheduled transaction (§10.1)
 SETTLE  {v,type:"SETTLE",quote_id,start_block,end_block,fees_usd,lvr_usd,net_usd,
          outcome:"CORRECT|WRONG|PUSH",bundle_sha256,bundle_path,settle_sha}
 REFUND  {v,type:"REFUND",quote_id,to,amount_tinybar,tx}
 DECISION{v,type:"DECISION",agent:"scout",pool,range,size_usd,paid:true|false,verdict,action:"enter|skip",reason}
-PNL     {v,type:"PNL",period,external_revenue_usd,refunds_usd,costs_usd,net_usd,quotes,correct,wrong,push}
+PNL     {v,type:"PNL",period,received_usd,refunded_usd,open_usd,costs_usd,net_usd,
+         settled,correct,wrong,push,cost_per_quote_usd,self_demo_received_usd}
 ```
+
+PNL money fields are **external payers only** (definitions in §13); `self_demo_received_usd` is the only self-demo figure and is never added to them.
 
 Keep each message under the HCS size limit (check the docs; chunk or trim if needed).
 
@@ -170,6 +176,18 @@ For each quote with `status=OPEN` and `now ≥ settle_after + 10min`:
 6. Write SETTLE to HCS. **If WRONG:** check the store **and** the Mirror Node for an existing REFUND for this quote_id. Only if none exists, send an HBAR refund of the exact tinybars paid, then write REFUND. Update status.
 7. Test hook: env `FORCE_OUTCOME=WRONG` lets the developer prove the refund path once. Label that quote `self_demo` and mention it in the README.
 
+### 10.1 Deadline lock (Hedera scheduled transaction)
+
+The cron settlement above is the **primary mechanism**. The schedule only commits the deadline publicly, so nobody (including us) can quietly skip a window.
+
+- **Window:** hourly, `[window_start, window_end)`. A quote belongs to the window that contains its `settle_after`. Since every horizon is ≥ 1h, all quotes in a window already exist when the window opens.
+- **One `ScheduleCreate` per window**, created by `scripts/schedule_window.ts` at `window_start`, **without an admin key** (so it cannot be deleted).
+- **Scheduled contents:** an HCS `ConsensusSubmitMessage` to `HCS_TOPIC_ID` with `SETTLE_DUE {window_start, window_end, quote_ids_hash}`.
+  - `quote_ids_hash` = sha256 of the canonical JSON array of the window's quote IDs, sorted ascending.
+- **`waitForExpiry = true`**, with the expiration time at `window_end + 10 min` (the same moment cron settlement becomes due). Check the exact SDK method names and the maximum expiry in the Hedera docs before writing code.
+- **Fees:** log the ScheduleCreate fee, plus the fee of the scheduled submit when it executes, as `COST category:"network_schedule"` with the schedule ID / txId.
+- Anyone can then check: every quote in a window has a SETTLE on the topic, and the window's SETTLE_DUE was published at the committed time.
+
 ## 11. Scout (src/scout/index.ts): the buyer agent
 
 - Own account; budget cap (e.g. 2 HBAR); max 5 paid quotes per run.
@@ -183,18 +201,42 @@ For each quote with `status=OPEN` and `now ≥ settle_after + 10min`:
 
 ## 12. Paid input (src/input/buyInput.ts)
 
-The seller must pay for at least one of its own inputs.
+The seller must pay for at least one of its own inputs, as a **named purchase paid from the seller account** (named provider, named data item, provider account or URL).
 - **Preferred:** call another team's x402 data endpoint (URL from env) and pay via the x402 client.
-- **Fallback:** pay a data or compute provider in HBAR and log it as COST with an honest note.
+- **Fallback:** pay a named data or compute provider in HBAR from the seller account.
 
-Either way, write COST to HCS with the transaction ID.
+Either way, write `COST category:"data_input"` to HCS with the transaction ID, and put the provider name and what was bought in `note`. List the purchase by name in the README.
 
 ## 13. Economic rules (also in ECONOMICS.md)
 
 - Price 3¢ (in HBAR at quote time). WRONG → refund 100% of what was paid. PUSH → no refund (disclosed). CORRECT → keep.
 - Expected revenue per quote = 3¢ × (1 − wrong_rate) − cost per quote.
 - One treasury rule: if `seller_balance < (open_quotes × paid_amount) + buffer` → REFUSE new quotes with reason `reserve`.
-- P&L counts **external** revenue only; `self_demo` is listed separately.
+- P&L counts **external** payers only; `self_demo` is listed separately and never added in.
+
+### 13.1 Books (PNL message and `scripts/pnl.ts`)
+
+All built from the HCS topic via the Mirror Node. USD figures use the HBAR/USD rate recorded with each SALE or COST (a refund is valued at its SALE's rate).
+
+| Field | Definition (external payers only) |
+|---|---|
+| `received` | Σ SALE amounts |
+| `refunded` | Σ REFUND amounts |
+| `open` | Σ SALE amounts for quotes with no SETTLE yet (pending, not counted in net) |
+| `net` | **Settled only:** Σ SALE amounts of settled quotes − refunded − costs. This equals CORRECT + PUSH revenue − costs, because a WRONG sale's revenue is cancelled by its refund. |
+| `costs` | Σ COST amounts, all categories, all quotes (including self_demo) |
+| `cost_per_quote` | costs ÷ settled quotes (all settled quotes, external + self_demo, since costs are incurred for both) |
+
+Also print counts (settled, correct, wrong, push, refused), the wrong rate, and a separate self_demo block (received, refunded, count).
+
+### 13.2 Cost categories
+
+| Category | What | Logged |
+|---|---|---|
+| `data_input` | the named data purchase from §12 | one COST per purchase, with txId |
+| `network_hcs` | fees for the seller's HCS submits | aggregated (not one COST per message), from the fees the Mirror Node reports for the seller's submit transactions |
+| `network_schedule` | ScheduleCreate + scheduled submit fees (§10.1) | one COST per window |
+| `hosting` | server hosting | one COST per period; `tx` is null if paid off-chain, with the invoice noted in `note` |
 
 ## 14. Build order with exit checks
 
@@ -203,9 +245,10 @@ Either way, write COST to HCS with the transaction ID.
 3. x402 server with a hardcoded verdict → **scout pays once; payment on HashScan; SALE + QUOTE on HCS.**
 4. `verdict.ts` with real pools JSON (the developer supplies stats or runs `make_pool_stats.py`).
 5. `settle.py` + refund, with a forced WRONG → **refund tx on HashScan, REFUND on HCS.**
+5b. `scripts/schedule_window.ts` → **schedule ID on HashScan with no admin key; after expiry, SETTLE_DUE on HCS; COST network_schedule on HCS.**
 6. Scout decision logic + DECISION messages; external `buyer` script.
-7. `buyInput.ts` → **COST on HCS with tx.**
-8. README, ECONOMICS.md, SETTLEMENT_SPEC.md. Include HashScan links, the topic ID, account IDs, the external payers list and a prior-work disclosure ("the replay engine pre-existed; the agent, payments, settlement and ledger were built this week").
+7. `buyInput.ts` → **COST data_input on HCS with tx, provider named.**
+8. `scripts/pnl.ts`, then README, ECONOMICS.md, SETTLEMENT_SPEC.md. Keep the backtest ("Why the verdicts are worth buying") and the live books ("The business") in separate README sections; never mix backtest numbers into revenue. Include HashScan links, the topic ID, account IDs, the external payers list and a prior-work disclosure ("the replay engine pre-existed; the agent, payments, settlement and ledger were built this week").
 
 ## 15. Non-negotiable rules
 

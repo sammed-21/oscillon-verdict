@@ -126,6 +126,17 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             replay(b0)
 
+    def test_protocol_fee_is_excluded_from_lp_fees(self):
+        # Pool with lpFee 500 and protocolFee 125 each way: events report swapFee 625
+        # (= 125 + 500 − 125·500/1e6), LPs keep 625 − 125 = 500, so fees equal the no-protocol case.
+        plain = replay(bundle())
+        b0 = bundle()
+        b0["params"]["protocol_fee"] = (125 << 12) | 125
+        for sw in b0["swaps"]:
+            sw["fee"] = 625
+        self.assertEqual(replay(b0)["fees_usd"], plain["fees_usd"])
+        self.assertEqual(replay(b0)["lvr_usd"], plain["lvr_usd"])
+
     def test_unordered_swaps_raise(self):
         b0 = bundle()
         b0["swaps"][0], b0["swaps"][1] = b0["swaps"][1], b0["swaps"][0]

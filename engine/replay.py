@@ -19,8 +19,9 @@ Per swap i (LEARN.md §3), prices in raw units (token1_raw per token0_raw):
   2. a = clamp(p_before), b = clamp(p_after) to the position range; if a == b → unaffected, skip.
   3. Δx, Δy as above (the swap path is assumed unchanged by our small position).
   4. fee_i = in-range input × fee × L/(L_active + L), where the in-range fraction of the
-     input is measured along the path (Δ√P for token1 in, Δ(1/√P) for token0 in), and
-     L_active is the pool liquidity reported by the event. Token0 fees are valued at P_ref.
+     input is measured along the path (Δ√P for token1 in, Δ(1/√P) for token0 in), fee is the
+     LP part of the event fee (event fee − protocol fee for that direction), and L_active is the
+     pool liquidity reported by the event. Token0 fees are valued at P_ref.
   5. lvr_i = −(Δx·P_ref + Δy)   (token1 units; positive = LP lost vs the reference price)
   6. fees = Σ fee_i, lvr = Σ lvr_i, net = fees − lvr; token1 is the USD stablecoin.
 
@@ -29,7 +30,7 @@ Bundle input fields used (written by engine/settle.py):
   start_state: sqrtPriceX96
   swaps:       [{block, log_index, amount0, amount1, sqrtPriceX96, liquidity, fee}]  (ints as str/int)
   ref_prices:  [str USD per token0, one per swap]
-  params:      token0_decimals, token1_decimals, protocol_fee (must be 0)
+  params:      token0_decimals, token1_decimals, protocol_fee (packed slot0 value at the start)
 """
 
 from __future__ import annotations
@@ -79,8 +80,11 @@ def replay(bundle: dict[str, Any]) -> dict[str, Any]:
         p = bundle["params"]
         swaps = bundle["swaps"]
         refs = bundle["ref_prices"]
-        if int(p.get("protocol_fee", 0)) != 0:
-            raise ValueError("protocol_fee != 0: LP fee would differ from the event fee")
+        # v4 protocol fee (slot0.protocolFee, packed): low 12 bits = zeroForOne (token0 in),
+        # high 12 bits = oneForZero (token1 in). The event `fee` is the total swapFee; the protocol
+        # takes gross_in × protocolFee / 1e6 (v4-core Pool.swap), so the LP rate is fee − protocolFee.
+        packed = int(p.get("protocol_fee", 0))
+        pf_token0_in, pf_token1_in = packed & 0xFFF, packed >> 12
         if len(refs) != len(swaps):
             raise ValueError(f"ref_prices ({len(refs)}) must align with swaps ({len(swaps)})")
         order = [(int(s["block"]), int(s["log_index"])) for s in swaps]
@@ -110,7 +114,10 @@ def replay(bundle: dict[str, Any]) -> dict[str, Any]:
                 dy = L * (b - a)
                 lvr += -(dx * p_ref + dy)
 
-                fee_rate = Decimal(int(sw["fee"])) / Decimal(1_000_000)
+                pf = pf_token1_in if s_next > s_prev else pf_token0_in
+                if int(sw["fee"]) < pf:
+                    raise ValueError(f"swap {i}: event fee {sw['fee']} < protocol fee {pf}")
+                fee_rate = Decimal(int(sw["fee"]) - pf) / Decimal(1_000_000)
                 l_active = Decimal(int(sw["liquidity"]))
                 share = L / (l_active + L)
                 if s_next > s_prev:  # price up: token1 enters the pool (negative event amount1)

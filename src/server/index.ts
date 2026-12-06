@@ -150,7 +150,7 @@ resourceServer.onAfterSettle(async (ctx) => {
     reason: body.reason,
     request: body.request,
     stats_snapshot: body.stats_snapshot as unknown as Record<string, unknown>,
-    settle_sha: process.env.SETTLE_GIT_SHA || "unset",
+    settle_sha: process.env.SETTLE_GIT_SHA || process.env.RAILWAY_GIT_COMMIT_SHA || process.env.RENDER_GIT_COMMIT || "unset",
     start_ts: startTs,
     settle_after: startTs + body.request.horizon_h * 3600,
     created_at: new Date(startTs * 1000).toISOString(),
@@ -177,10 +177,33 @@ resourceServer.onSettleFailure(async (ctx) => {
 
 // ---- HTTP --------------------------------------------------------------------------
 const app = express();
+app.set("trust proxy", 1); // behind Render/Railway's proxy: real client IP for the rate limit, https in the 402 resource URL
 const limiter = new RateLimiter(RATE_LIMIT.perWindow, RATE_LIMIT.windowMs);
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true, seller: env.SELLER_ACCOUNT_ID, topic: env.HCS_TOPIC_ID, paused: false, network: NETWORK });
+});
+
+// Free: what a buyer needs to build an in-range request. No verdict information.
+app.get("/pools", async (_req, res) => {
+  const out = [];
+  for (const pool of POOL_IDS) {
+    const l = await loadPoolStats(pool);
+    out.push(
+      l.ok
+        ? {
+            pool,
+            pair: l.stats.pair,
+            fee_pips: l.stats.fee_pips,
+            tick_spacing: l.stats.tick_spacing,
+            current_tick: l.stats.current_tick,
+            price: l.stats.price,
+            stats_updated_at: l.stats.stats_updated_at,
+          }
+        : { pool, unavailable: l.reason },
+    );
+  }
+  res.json(out);
 });
 
 interface Priced {

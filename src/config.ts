@@ -50,7 +50,8 @@ const SPEC = {
     def: "3",
     check: (v: string) => (/^[1-9]\d*$/.test(v) ? null : "must be a positive integer"),
   },
-  POOLS_DIR: { def: "engine/pools" }, // relative to repo root
+  POOLS_DIR: { def: "engine/pools" }, // relative to repo root (or absolute)
+  DATA_DIR: { def: "data" }, // quotes.json lives here; point at a persistent volume when hosted
   PORT: { def: "4021", check: (v: string) => (/^\d{2,5}$/.test(v) ? null : "must be a port number") },
   // TODO(price-source): fixed HBAR/USD until the developer picks a live source.
   HBAR_USD: {

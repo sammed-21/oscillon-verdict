@@ -45,9 +45,17 @@ _TODO (step 3): replace with a real captured response._
 
 **x402 client (≈10 lines)**
 ```ts
-// TODO (step 6): paste the working snippet from src/scout/buyer.ts,
-// using the x402 client package confirmed in the Blocky402 / Hedera docs.
+import { wrapFetchWithPayment, x402Client } from "@x402/fetch";
+import { createClientHederaSigner, PrivateKey } from "@x402/hedera";
+import { ExactHederaScheme } from "@x402/hedera/exact/client";
+
+const signer = createClientHederaSigner(accountId, PrivateKey.fromStringDer(key), { network: "hedera:testnet" });
+const client = new x402Client()
+  .register("hedera:*", new ExactHederaScheme(signer))
+  .setSpendControls({ allowedAssets: [{ network: "hedera:testnet", asset: "0.0.0", maxAmountPerPayment: "100000000" }] });
+const res = await wrapFetchWithPayment(fetch, client)(`${server}/verdict?pool=…&tickLower=…&tickUpper=…&size_usd=10000&horizon_h=1`);
 ```
+Full script: `src/scout/buyer.ts`. `GET /pools` (free) lists the allowlisted pools with their current tick, so a client can build an in-range request.
 
 ## Why the verdicts are worth buying (30-day frozen replay)
 
@@ -86,7 +94,55 @@ See `ECONOMICS.md`.
 See `SETTLEMENT_SPEC.md`.
 
 ## Setup
-_TODO_
+
+### Local
+```
+npm install
+cp .env.example .env          # fill in values (see table below)
+npm run topic                 # once: creates the HCS ledger topic → put the id in HCS_TOPIC_ID
+npm test && npm run test:refuse
+npm run server                # http://localhost:4021/health
+```
+
+### Deploy the seller publicly (Railway, recommended)
+Railway gives a persistent volume, which the server needs: `quotes.json` holds the open quotes that settlement refunds against.
+
+1. Push this repo to GitHub.
+2. railway.com → **New Project → Deploy from GitHub repo**. Railway detects Node and runs `npm ci` then `npm start`. No Dockerfile is needed.
+3. **Variables**: set the variables marked "host" in the table below.
+4. **Volume**: service → *Add Volume*, mount path `/data`, then set `DATA_DIR=/data`.
+5. **Networking**: *Generate Domain*, giving `https://<name>.up.railway.app`.
+6. Check `https://<name>.up.railway.app/health` from a phone. It should return `{"ok":true,...}`. Then check `/pools`.
+
+**Render** works the same way: Web Service, build `npm ci`, start `npm start`. Its free instance has no persistent disk, so `quotes.json` is lost on every restart. Use a paid instance with a Disk mounted at `/data`.
+
+**ngrok** (fallback only): `npm run server`, then `ngrok http 4021`. The URL lives as long as your laptop does.
+
+**Pool stats on the host.** The server refuses quotes when `engine/pools/<poolId>.json` is older than 2 hours. Refresh the stats, commit, and push; Railway redeploys automatically, and `quotes.json` survives on the volume.
+
+### Environment variables
+| Variable | Host | Notes |
+|---|---|---|
+| `SELLER_ACCOUNT_ID` | ✅ | seller agent's testnet account (`0.0.x`) |
+| `SELLER_PRIVATE_KEY` | ✅ secret | DER (`302e…`/`3030…`) or `0x` ECDSA hex; signs HCS messages and refunds |
+| `SCOUT_ACCOUNT_ID` | ✅ | so Scout's payments are labelled `self_demo` (never revenue) |
+| `HCS_TOPIC_ID` | ✅ | ledger topic from `npm run topic` |
+| `X402_FACILITATOR_URL` | ✅ | `https://api.testnet.blocky402.com` |
+| `POOL_IDS` | ✅ | comma-separated Uniswap v4 PoolIds (bytes32) |
+| `PRICE_USD_CENTS` | ✅ | `3` |
+| `HBAR_USD` | ✅ | fixed HBAR/USD rate (temporary, until a live source is chosen) |
+| `DATA_DIR` | ✅ | `/data` (the mounted volume) |
+| `HEDERA_NETWORK`, `MIRROR_URL`, `POOLS_DIR` | optional | defaults: `testnet`, public testnet mirror, `engine/pools` |
+| `PORT` | no | set by the host |
+| `SCOUT_PRIVATE_KEY` | **never** | only on the machine that runs Scout |
+
+### Buy a verdict from your own account (external volunteers)
+```
+# 1. create a testnet account at https://portal.hedera.com (it comes with test HBAR)
+git clone <this repo> && cd <repo> && npm install
+BUYER_ACCOUNT_ID=0.0.xxxx BUYER_PRIVATE_KEY=<your key> VERDICT_URL=https://<server> npx tsx src/scout/buyer.ts
+```
+It makes one paid call (about 3¢ in testnet HBAR, capped at 1 HBAR) and prints the verdict and the HashScan link of your payment. Your key never leaves your machine.
 
 ## Prior-work disclosure
 The swap-replay engine existed before this event. The agent, x402 payments, settlement, refunds, Scout and the HCS ledger were built during Agentic Markets.

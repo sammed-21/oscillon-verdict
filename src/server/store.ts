@@ -1,4 +1,4 @@
-// Quote store: data/quotes.json, the source of truth for settlement (engine/settle.py reads it too).
+// Quote store: $DATA_DIR/quotes.json (default data/), the source of truth for settlement (engine/settle.py reads it too).
 //
 // - Every write is atomic: write a temp file in the same directory, fsync, then rename over
 //   quotes.json. A crash mid-write leaves the old file intact.
@@ -8,10 +8,10 @@
 import { mkdir, open, readFile, rename } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { dirname, resolve } from "node:path";
-import { ROOT } from "../config.js";
+import { requireEnv, ROOT } from "../config.js";
 import type { PayerType, Verdict } from "../hedera/hcs.js";
 
-export const QUOTES_PATH = resolve(ROOT, "data", "quotes.json");
+export const QUOTES_PATH = resolve(ROOT, requireEnv(["DATA_DIR"]).DATA_DIR, "quotes.json");
 
 export type QuoteStatus = "OPEN" | "SETTLED" | "REFUNDED";
 

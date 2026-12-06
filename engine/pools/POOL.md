@@ -3,12 +3,13 @@
 Written by `engine/make_pool_stats.py`. Read by `src/server/verdict.ts` and Scout. Refresh by hand before the demo (the server refuses stats older than 2h).
 
 ## Schema (`<poolId>.json`)
+
 ```json
 {
-  "pool_id": "0x...",
+  "pool_id": "0x6c561B446416E1A00E8E93E221854d6eA4171372",
   "chain": "base",
   "pair": "ETH/USDC",
-  "fee_pips": 500,
+  "fee_pips": 3000,
   "tick_spacing": 10,
   "current_tick": 0,
   "price": "3150.12",
@@ -24,4 +25,5 @@ Written by `engine/make_pool_stats.py`. Read by `src/server/verdict.ts` and Scou
   "stats_updated_at": "2026-12-05T00:00:00Z"
 }
 ```
+
 Numbers are strings, to avoid float loss. The values shown are placeholders: never ship them.

@@ -4,7 +4,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { FIXTURE_ALIGNED_TICK, FIXTURE_POOL, FIXTURE_TICK, syntheticStats } from "./fixtures.js";
 import { checkAgainstStats, checkReserve, parseVerdictQuery, RateLimiter } from "./validate.js";
-import { computeVerdict, usdPerLiquidity, type PoolStats, type VerdictRequest } from "./verdict.js";
+import { computeVerdict, usdPerLiquidity, VERDICT_SCOPE, type PoolStats, type VerdictRequest } from "./verdict.js";
 
 const POOL = FIXTURE_POOL;
 const NOW = Date.parse("2026-12-06T12:00:00Z");
@@ -39,6 +39,7 @@ describe("computeVerdict", () => {
     assert.ok(v.exp_lvr_usd > 5 * v.exp_fees_usd);
     assert.equal(v.max_profitable_size_usd, 0); // pool leaks at any size
     assert.match(v.reason, /leaks at any size/);
+    assert.ok(v.reason.endsWith(VERDICT_SCOPE), "reason ends with the scope sentence");
   });
 
   it("too close to call → REFUSE (volume set to the breakeven)", () => {
@@ -130,3 +131,4 @@ describe("validate", () => {
     assert.deepEqual([rl.hit("a", 0), rl.hit("a", 1), rl.hit("a", 2), rl.hit("b", 2), rl.hit("a", 1000)], [true, true, false, true, true]);
   });
 });
+

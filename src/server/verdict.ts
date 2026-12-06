@@ -56,6 +56,11 @@ export type VerdictResult =
   | ({ kind: "VERDICT" } & VerdictNumbers)
   | { kind: "REFUSE"; reason: string; exp_fees_usd?: number; exp_lvr_usd?: number; net_usd?: number };
 
+/** Appended to every verdict reason (and stated in the README): what the verdict is and is not. */
+export const VERDICT_SCOPE =
+  "The verdict compares the fee rate vs the arbitrage-leak rate for this position over the horizon. " +
+  "It is not a price-direction call. 1h horizon is for the demo; the default is 24h.";
+
 export const PUSH_BPS = 0.5;
 export const PUSH_MIN_USD = 0.01;
 
@@ -126,6 +131,6 @@ export function computeVerdict(stats: PoolStats, req: VerdictRequest): VerdictRe
     position_liquidity: L,
     fee_share: share,
     samples: stats.samples,
-    reason: `fees ${usd(exp_fees)} vs LVR ${usd(exp_lvr)} over ${req.horizon_h}h; ${sizeNote}`,
+    reason: `fees ${usd(exp_fees)} vs LVR ${usd(exp_lvr)} over ${req.horizon_h}h; ${sizeNote}. ${VERDICT_SCOPE}`,
   };
 }

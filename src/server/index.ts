@@ -186,11 +186,10 @@ app.get("/health", (_req, res) => {
 
 // Free: what a buyer needs to build an in-range request. No verdict information.
 app.get("/pools", async (_req, res) => {
-  const out = [];
-  for (const pool of POOL_IDS) {
-    const l = await loadPoolStats(pool);
-    out.push(
-      l.ok
+  const out = await Promise.all(
+    POOL_IDS.map(async (pool) => {
+      const l = await loadPoolStats(pool);
+      return l.ok
         ? {
             pool,
             pair: l.stats.pair,
@@ -200,9 +199,9 @@ app.get("/pools", async (_req, res) => {
             price: l.stats.price,
             stats_updated_at: l.stats.stats_updated_at,
           }
-        : { pool, unavailable: l.reason },
-    );
-  }
+        : { pool, unavailable: l.reason };
+    }),
+  );
   res.json(out);
 });
 

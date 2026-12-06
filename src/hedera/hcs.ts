@@ -20,7 +20,7 @@ export type PayerType = "external" | "self_demo";
 export interface SaleMsg { v: 1; type: "SALE"; quote_id: string; payer: string; payer_type: PayerType; amount_tinybar: string; usd_cents: number; hbar_usd: string; payment_tx: string }
 export interface QuoteMsg { v: 1; type: "QUOTE"; id: string; pool: string; chain: "base"; tickLower: number; tickUpper: number; size_usd: Usd; start_ts: number; horizon_h: number; ref_src: "binance:ETHUSDT:1s"; settle_sha: string; verdict: Verdict; exp_fees_usd: Usd; exp_lvr_usd: Usd; net_usd: Usd; breakeven_volume_usd: Usd }
 export interface RefuseMsg { v: 1; type: "REFUSE"; pool: string; reason: string }
-export interface CostMsg { v: 1; type: "COST"; category: "data" | "compute" | "hcs"; to: string; amount_tinybar: string; usd_cents: number; tx: string; note: string }
+export interface CostMsg { v: 1; type: "COST"; category: "data_input" | "network_hcs" | "network_schedule" | "hosting"; to: string; amount_tinybar: string; usd_cents: number; tx: string; note: string }
 /** reason: why a PUSH (e.g. "ref_missing", "push_band"). forced: outcome set by FORCE_OUTCOME (refund demo); the numbers stay the real replay. */
 export interface SettleMsg { v: 1; type: "SETTLE"; quote_id: string; start_block: number; end_block: number; fees_usd: Usd; lvr_usd: Usd; net_usd: Usd; outcome: "CORRECT" | "WRONG" | "PUSH"; bundle_sha256: string; bundle_path: string; settle_sha: string; reason?: string; forced?: true }
 export interface RefundMsg { v: 1; type: "REFUND"; quote_id: string; to: string; amount_tinybar: string; tx: string }

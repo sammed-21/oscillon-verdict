@@ -105,14 +105,37 @@ def write_atomic(path: Path, text: str) -> None:
 
 
 # ---- ledger (Mirror Node) ----------------------------------------------------------
+MIRROR_RETRY_STATUS = {429, 500, 502, 503, 504}
+
+
+def mirror_get(url: str, attempts: int = 5) -> Any:
+    """GET JSON from the Mirror Node, retrying 429/5xx and network errors (0.5, 1, 2, 4 s).
+    Reads only, so retrying can never duplicate anything."""
+    for i in range(attempts):
+        try:
+            r = requests.get(url, timeout=20)
+            if r.status_code not in MIRROR_RETRY_STATUS:
+                r.raise_for_status()
+                return r.json()
+            err = f"HTTP {r.status_code}"
+        except requests.ConnectionError as e:
+            err = f"network error: {e}"
+        except requests.Timeout:
+            err = "timeout"
+        if i == attempts - 1:
+            raise RuntimeError(f"Mirror Node unavailable after {attempts} tries ({err}): {url}")
+        wait = 0.5 * 2**i
+        log(f"[mirror] {err}; retry in {wait:.1f}s")
+        time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
 def topic_messages() -> list[dict[str, Any]]:
     base = env("MIRROR_URL").rstrip("/")
     nxt: str | None = f"/api/v1/topics/{env('HCS_TOPIC_ID')}/messages?limit=100&order=asc"
     out = []
     while nxt:
-        r = requests.get(base + nxt, timeout=20)
-        r.raise_for_status()
-        page = r.json()
+        page = mirror_get(base + nxt)
         for m in page.get("messages", []):
             try:
                 data = json.loads(base64.b64decode(m["message"]).decode("utf-8"))

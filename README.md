@@ -2,6 +2,8 @@
 
 > Before your agent adds liquidity, it pays 3¢ and gets **GO / AVOID**: will this Uniswap v4 position earn more in fees than it leaks to arbitrage (LVR)? If the verdict is wrong, the buyer is refunded in full automatically. Every quote, settlement, refund and cost is on Hedera HCS.
 
+The verdict compares the fee rate vs the arbitrage-leak rate for this position over the horizon. It is not a price-direction call. 1h horizon is for the demo; the default is 24h.
+
 _TODO: fill as you build._
 
 ## Live proof
@@ -127,7 +129,7 @@ Railway gives a persistent volume, which the server needs: `quotes.json` holds t
 
 **ngrok** (fallback only): `npm run server`, then `ngrok http 4021`. The URL lives as long as your laptop does.
 
-**Pool stats on the host.** The server refuses quotes when `engine/pools/<poolId>.json` is older than 2 hours. Refresh the stats, commit, and push; Railway redeploys automatically, and `quotes.json` survives on the volume.
+**Pool stats on the host.** The server refuses quotes when `engine/pools/<poolId>.json` is older than 2 hours. Refresh with `.venv/bin/python engine/make_pool_stats.py` (about 3 minutes); the server reads the file on every request, so no restart is needed.
 
 ### Environment variables
 | Variable | Host | Notes |

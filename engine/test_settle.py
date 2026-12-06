@@ -173,5 +173,34 @@ class SettleTests(unittest.TestCase):
         self.assertIn("refund_started", settle.load_state()[QID])
 
 
+class MirrorRetryTests(unittest.TestCase):
+    def _resp(self, status: int, body: object = None):
+        r = mock.Mock(status_code=status)
+        r.json.return_value = body
+        r.raise_for_status.side_effect = None if status < 400 else Exception(f"HTTP {status}")
+        return r
+
+    def test_retries_503_then_succeeds(self):
+        replies = [self._resp(503), self._resp(503), self._resp(200, {"messages": []})]
+        with mock.patch.object(settle.requests, "get", side_effect=replies) as get, \
+                mock.patch.object(settle.time, "sleep") as sleep:
+            self.assertEqual(settle.mirror_get("https://mirror/x"), {"messages": []})
+        self.assertEqual(get.call_count, 3)
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [0.5, 1.0])
+
+    def test_gives_up_after_five(self):
+        with mock.patch.object(settle.requests, "get", return_value=self._resp(503)), \
+                mock.patch.object(settle.time, "sleep"):
+            with self.assertRaises(RuntimeError):
+                settle.mirror_get("https://mirror/x")
+
+    def test_404_is_not_retried(self):
+        with mock.patch.object(settle.requests, "get", return_value=self._resp(404)) as get, \
+                mock.patch.object(settle.time, "sleep"):
+            with self.assertRaises(Exception):
+                settle.mirror_get("https://mirror/x")
+        self.assertEqual(get.call_count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

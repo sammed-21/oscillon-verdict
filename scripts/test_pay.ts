@@ -1,6 +1,6 @@
 // Step-3 check: show the unpaid 402, then Scout pays once via the x402 client.
 // Run (server running in another terminal): npx tsx scripts/test_pay.ts [full verdict url]
-// Default URL: first POOL_IDS pool, ±50 tick spacings around its current tick, $10k, 1h.
+// Default URL: first POOL_IDS pool, ±50 tick spacings around its live current tick (GET /pools), $10k, 1h.
 //
 // Client pattern from the Blocky402 quickstart: x402Client + ExactHederaScheme(signer),
 // HBAR explicitly allowed via setSpendControls, wrapFetchWithPayment, settlement read
@@ -11,14 +11,17 @@ import { ExactHederaScheme } from "@x402/hedera/exact/client";
 import { requireEnv } from "../src/config.js";
 import { parseKey } from "../src/hedera/client.js";
 import { hashscanTx } from "../src/hedera/mirror.js";
-import { loadPoolStats } from "../src/server/pools.js";
 import { getHbarUsd, usdCentsToTinybars } from "../src/hedera/transfer.js";
 
-/** First allowlisted pool, range = current tick ± 50 tick spacings, $10k, 1h. */
+/** First allowlisted pool, range = LIVE current tick (from GET /pools) ± 50 tick spacings, $10k, 1h. */
 async function defaultUrl(port: string, pool: string): Promise<string> {
-  const loaded = await loadPoolStats(pool);
-  if (!loaded.ok) throw new Error(`${pool}: ${loaded.reason} (pass a full URL as the first argument instead)`);
-  const { current_tick, tick_spacing } = loaded.stats;
+  const pools = (await (await fetch(`http://localhost:${port}/pools`)).json()) as
+    { pool: string; current_tick?: number; tick_spacing?: number; unavailable?: string }[];
+  const p = pools.find((x) => x.pool === pool);
+  if (!p || p.current_tick === undefined || p.tick_spacing === undefined) {
+    throw new Error(`${pool}: ${p?.unavailable ?? "not listed by /pools"} (pass a full URL as the first argument instead)`);
+  }
+  const { current_tick, tick_spacing } = p;
   const mid = Math.floor(current_tick / tick_spacing) * tick_spacing;
   const q = new URLSearchParams({
     pool,

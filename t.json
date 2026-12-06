@@ -1,0 +1,43 @@
+{
+  "quote_id": "q_47417b23-0e3b-4dff-8747-ec71dc49752c",
+  "verdict": "AVOID",
+  "request": { "pool": "0x96d4b53a38337a5733179751781178a2613306063c511b78cd02684739288c0a", "tickLower": -204080, "tickUpper": -203080, "size_usd": "10000", "horizon_h": 1 },
+  "exp_fees_usd": "2.077850",
+  "exp_lvr_usd": "10.843301",
+  "net_usd": "-8.765451",
+  "breakeven_volume_usd": "669427.022561",
+  "max_profitable_size_usd": "0.000000",
+  "push_threshold_usd": "0.500000",
+  "samples": 75332,
+  "reason": "fees $2.08 vs LVR $10.84 over 1h; pool leaks at any size. The verdict compares the fee rate vs the arbitrage-leak rate for this position over the horizon. It is not a price-direction call. 1h horizon is for the demo; the default is 24h.",
+  "stats_snapshot": {
+    "pool_id": "0x96d4b53a38337a5733179751781178a2613306063c511b78cd02684739288c0a",
+    "chain": "base",
+    "pair": "ETH/USDC",
+    "fee_pips": 500,
+    "protocol_fee_packed": 512125,
+    "tick_spacing": 10,
+    "current_tick": -203572,
+    "price": "1443.61",
+    "token0_decimals": 18,
+    "token1_decimals": 6,
+    "active_liquidity": "1525430938295725",
+    "sigma_daily": "0.081692",
+    "volume_usd_daily_in_typical_range": "128279.11",
+    "volume_usd_daily_raw": "968674.14",
+    "lvr_ratio": "0.7702",
+    "samples": 75332,
+    "window_days": 7,
+    "window": { "start_ts": 1795956077, "end_ts": 1796560877, "start_block": 63828511, "end_block": 66852511 },
+    "calibration": {
+      "width": 0.05,
+      "size_usd": "10000",
+      "holdout": {
+        "pm2pct_2000usd": { "fees_replay_over_model": "0.641", "lvr_replay_over_model": "0.897", "net_replay_usd": "-90.54", "net_model_usd": "-64.80" },
+        "pm10pct_50000usd": { "fees_replay_over_model": "1.889", "lvr_replay_over_model": "1.074", "net_replay_usd": "-1631.60", "net_model_usd": "-1796.56" }
+      }
+    },
+    "ref_src": "binance:ETHUSDT:1s",
+    "stats_updated_at": "2026-12-06T12:41:17Z"
+  }
+}

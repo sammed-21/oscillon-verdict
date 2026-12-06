@@ -5,41 +5,41 @@
   "fee_pips": 500,
   "protocol_fee_packed": 512125,
   "tick_spacing": 10,
-  "current_tick": -203855,
-  "price": "1403.35",
+  "current_tick": -203572,
+  "price": "1443.61",
   "token0_decimals": 18,
   "token1_decimals": 6,
-  "active_liquidity": "6331924125258752",
-  "sigma_daily": "0.078163",
-  "volume_usd_daily_in_typical_range": "229998.06",
-  "volume_usd_daily_raw": "970090.65",
-  "lvr_ratio": "0.7485",
-  "samples": 75275,
+  "active_liquidity": "1525430938295725",
+  "sigma_daily": "0.081692",
+  "volume_usd_daily_in_typical_range": "128279.11",
+  "volume_usd_daily_raw": "968674.14",
+  "lvr_ratio": "0.7702",
+  "samples": 75332,
   "window_days": 7,
   "window": {
-    "start_ts": 1795952380,
-    "end_ts": 1796557180,
-    "start_block": 63810026,
-    "end_block": 66834026
+    "start_ts": 1795956077,
+    "end_ts": 1796560877,
+    "start_block": 63828511,
+    "end_block": 66852511
   },
   "calibration": {
     "width": 0.05,
     "size_usd": "10000",
     "holdout": {
       "pm2pct_2000usd": {
-        "fees_replay_over_model": "0.820",
-        "lvr_replay_over_model": "0.848",
-        "net_replay_usd": "-75.58",
-        "net_model_usd": "-85.39"
+        "fees_replay_over_model": "0.641",
+        "lvr_replay_over_model": "0.897",
+        "net_replay_usd": "-90.54",
+        "net_model_usd": "-64.80"
       },
       "pm10pct_50000usd": {
-        "fees_replay_over_model": "1.551",
-        "lvr_replay_over_model": "1.223",
-        "net_replay_usd": "-1789.48",
-        "net_model_usd": "-1598.19"
+        "fees_replay_over_model": "1.889",
+        "lvr_replay_over_model": "1.074",
+        "net_replay_usd": "-1631.60",
+        "net_model_usd": "-1796.56"
       }
     }
   },
   "ref_src": "binance:ETHUSDT:1s",
-  "stats_updated_at": "2026-12-06T11:39:40Z"
+  "stats_updated_at": "2026-12-06T12:41:17Z"
 }

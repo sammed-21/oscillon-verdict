@@ -91,6 +91,38 @@ export async function findRefund(quoteId: string): Promise<boolean> {
   });
 }
 
+/** Memo on every refund transfer. findRefundTransfer() matches on it, so keep it stable. */
+export const refundMemo = (quoteId: string): string => `oscillon-verdict refund ${quoteId}`;
+
+interface RawTransaction {
+  transaction_id: string;
+  result: string;
+  memo_base64: string;
+  transfers?: { account: string; amount: number }[];
+}
+
+/**
+ * The refund transfer for this quote, if one already reached consensus: a SUCCESS
+ * CRYPTOTRANSFER from `from` that credits `to` and carries refundMemo(quoteId).
+ * Returns its txId as HashScan displays it, else null. (The other half of the
+ * no-double-refund check: it catches a refund sent before its REFUND message.)
+ */
+export async function findRefundTransfer(from: string, to: string, quoteId: string): Promise<string | null> {
+  const memo = refundMemo(quoteId);
+  const q = new URLSearchParams({ "account.id": from, transactiontype: "CRYPTOTRANSFER", limit: "100", order: "desc" });
+  let next: string | null = `/api/v1/transactions?${q}`;
+  while (next) {
+    const page: { transactions?: RawTransaction[]; links?: { next: string | null } } = await mirrorGet(next);
+    for (const t of page.transactions ?? []) {
+      if (t.result !== "SUCCESS") continue;
+      if (Buffer.from(t.memo_base64 ?? "", "base64").toString("utf8") !== memo) continue;
+      if ((t.transfers ?? []).some((x) => x.account === to && x.amount > 0)) return displayTxId(t.transaction_id);
+    }
+    next = page.links?.next ?? null;
+  }
+  return null;
+}
+
 /** Account balance in tinybars (as of the mirror's latest snapshot, a few seconds behind consensus). */
 export async function accountBalance(accountId: string): Promise<bigint> {
   const acct: { balance?: { balance?: number } } = await mirrorGet(`/api/v1/accounts/${accountId}?transactions=false`);

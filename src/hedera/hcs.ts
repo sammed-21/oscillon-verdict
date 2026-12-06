@@ -21,7 +21,8 @@ export interface SaleMsg { v: 1; type: "SALE"; quote_id: string; payer: string; 
 export interface QuoteMsg { v: 1; type: "QUOTE"; id: string; pool: string; chain: "base"; tickLower: number; tickUpper: number; size_usd: Usd; start_ts: number; horizon_h: number; ref_src: "binance:ETHUSDT:1s"; settle_sha: string; verdict: Verdict; exp_fees_usd: Usd; exp_lvr_usd: Usd; net_usd: Usd; breakeven_volume_usd: Usd }
 export interface RefuseMsg { v: 1; type: "REFUSE"; pool: string; reason: string }
 export interface CostMsg { v: 1; type: "COST"; category: "data" | "compute" | "hcs"; to: string; amount_tinybar: string; usd_cents: number; tx: string; note: string }
-export interface SettleMsg { v: 1; type: "SETTLE"; quote_id: string; start_block: number; end_block: number; fees_usd: Usd; lvr_usd: Usd; net_usd: Usd; outcome: "CORRECT" | "WRONG" | "PUSH"; bundle_sha256: string; bundle_path: string; settle_sha: string }
+/** reason: why a PUSH (e.g. "ref_missing", "push_band"). forced: outcome set by FORCE_OUTCOME (refund demo); the numbers stay the real replay. */
+export interface SettleMsg { v: 1; type: "SETTLE"; quote_id: string; start_block: number; end_block: number; fees_usd: Usd; lvr_usd: Usd; net_usd: Usd; outcome: "CORRECT" | "WRONG" | "PUSH"; bundle_sha256: string; bundle_path: string; settle_sha: string; reason?: string; forced?: true }
 export interface RefundMsg { v: 1; type: "REFUND"; quote_id: string; to: string; amount_tinybar: string; tx: string }
 export interface DecisionMsg { v: 1; type: "DECISION"; agent: "scout"; pool: string; range: [number, number]; size_usd: Usd; paid: boolean; verdict: Verdict | "REFUSE" | null; action: "enter" | "skip"; reason: string }
 export interface PnlMsg { v: 1; type: "PNL"; period: string; external_revenue_usd: Usd; refunds_usd: Usd; costs_usd: Usd; net_usd: Usd; quotes: number; correct: number; wrong: number; push: number }

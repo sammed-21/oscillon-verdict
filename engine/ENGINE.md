@@ -24,14 +24,17 @@ Read root `CLAUDE.md` §7 and §10, and `LEARN.md` §1–§4 (formulas). The dev
   - `samples`, `stats_updated_at`
 
   Run by hand. Refresh before the demo.
-- `settle.py`: root §10. Loop over `quotes.json` OPEN quotes past `settle_after + 10min`:
-  1. fetch swaps + refs → write `bundles/<quote_id>.json`
-  2. compute sha256 → replay → outcome with push threshold `max(0.5bps×size, $0.01)`
-  3. SETTLE to HCS (call the TS helper via a small CLI, or use the Hedera Python SDK; choose one and keep it simple)
-  4. if WRONG and no existing REFUND (check quotes.json **and** Mirror Node) → refund exact paid tinybars → REFUND to HCS
-  5. update status
+- `settle.py`: root §10. Runs locally. Rebuilds the quotes from the **HCS ledger** (QUOTE + SALE via the Mirror Node), not from `quotes.json` (that lives on the server's volume). For each quote whose window ended ≥ 10 min ago and that is not finished on the ledger:
+  1. fetch swaps + refs → write `bundles/<quote_id>.json` (reused if present; never edited after SETTLE)
+  2. compute sha256 → replay → outcome with push threshold `max(0.5bps×size, $0.01)`; missing ref → PUSH `ref_missing`
+  3. SETTLE to HCS via `scripts/hcs_submit.ts` (TS CLI reusing `hcs.ts`)
+  4. if WRONG and no existing refund (local `data/settlements.json`, REFUND on the topic, refund transfer on the Mirror Node) → `scripts/refund.ts` (re-checks the topic and Mirror Node itself, refunds the exact SALE tinybars) → REFUND to HCS
+  5. status in `data/settlements.json` (SETTLED / REFUNDED); the ledger is the source of truth
 
-  `FORCE_OUTCOME=WRONG` env for a one-time refund demo, labelled self_demo.
+  A refund is marked started before sending; a run that finds it started with no tx only checks, never resends.
+  `settle_sha` = `SETTLE_GIT_SHA` if set, else `git rev-parse HEAD` (+`+dirty` if `engine/` has local changes).
+  `FORCE_OUTCOME=WRONG` env for a one-time refund demo: only a `self_demo` quote, only once per topic, SETTLE carries `forced: true` and the real replay numbers.
+  `--dry-run` writes and sends nothing and also previews quotes that are not due yet.
 - Sanity script `check_units.py`: for one pool and one day, compare realized replay LVR vs `σ²·L·√P/4`. Print the ratio. **Must be within about 0.2–1.5×** before trusting anything.
 
 ## Exit checks

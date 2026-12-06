@@ -1,0 +1,45 @@
+{
+  "pool_id": "0xe070797535b13431808f8fc81fdbe7b41362960ed0b55bc2b6117c49c51b7eb9",
+  "chain": "base",
+  "pair": "ETH/USDC",
+  "fee_pips": 3000,
+  "protocol_fee_packed": 2048500,
+  "tick_spacing": 60,
+  "current_tick": -203789,
+  "price": "1412.56",
+  "token0_decimals": 18,
+  "token1_decimals": 6,
+  "active_liquidity": "43564815640376030",
+  "sigma_daily": "0.079612",
+  "volume_usd_daily_in_typical_range": "373366.93",
+  "volume_usd_daily_raw": "1090550.60",
+  "lvr_ratio": "0.7799",
+  "samples": 11910,
+  "window_days": 7,
+  "window": {
+    "start_ts": 1795949534,
+    "end_ts": 1796554334,
+    "start_block": 63795796,
+    "end_block": 66819796
+  },
+  "calibration": {
+    "width": 0.05,
+    "size_usd": "10000",
+    "holdout": {
+      "pm2pct_2000usd": {
+        "fees_replay_over_model": "0.802",
+        "lvr_replay_over_model": "0.858",
+        "net_replay_usd": "-20.99",
+        "net_model_usd": "-12.02"
+      },
+      "pm10pct_50000usd": {
+        "fees_replay_over_model": "1.509",
+        "lvr_replay_over_model": "1.149",
+        "net_replay_usd": "-128.66",
+        "net_model_usd": "-624.56"
+      }
+    }
+  },
+  "ref_src": "binance:ETHUSDT:1s",
+  "stats_updated_at": "2026-12-06T10:52:14Z"
+}

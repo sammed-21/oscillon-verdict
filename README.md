@@ -104,6 +104,15 @@ npm test && npm run test:refuse
 npm run server                # http://localhost:4021/health
 ```
 
+### Settlement (run locally)
+```bash
+.venv/bin/python engine/settle.py --dry-run     # what would happen; previews quotes not due yet
+.venv/bin/python engine/settle.py               # settle every quote whose horizon ended ≥ 10 min ago
+```
+Settlement reads the quotes from the HCS ledger, writes `bundles/<quote_id>.json`, publishes SETTLE, and refunds WRONG verdicts exactly once (checked locally, on the topic, and against the Mirror Node's transfers). Running it again does nothing.
+
+**Refund demo (`FORCE_OUTCOME=WRONG`):** `FORCE_OUTCOME=WRONG .venv/bin/python engine/settle.py` scores one due **self_demo** (Scout-paid) quote WRONG to show the refund path on HashScan. It works once per topic, never on an external buyer's quote, and its SETTLE carries `"forced": true` with the real replay numbers, so nobody can mistake it for a real miss.
+
 ### Deploy the seller publicly (Railway, recommended)
 Railway gives a persistent volume, which the server needs: `quotes.json` holds the open quotes that settlement refunds against.
 

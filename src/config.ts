@@ -50,6 +50,7 @@ const SPEC = {
     def: "3",
     check: (v: string) => (/^[1-9]\d*$/.test(v) ? null : "must be a positive integer"),
   },
+  PORT: { def: "4021", check: (v: string) => (/^\d{2,5}$/.test(v) ? null : "must be a port number") },
   // TODO(price-source): fixed HBAR/USD until the developer picks a live source.
   HBAR_USD: {
     check: (v: string) => (/^\d+(\.\d+)?$/.test(v) && Number(v) > 0 ? null : "must be a positive decimal, e.g. 0.17"),

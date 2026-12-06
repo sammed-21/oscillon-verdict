@@ -15,11 +15,18 @@ export interface Account {
  *  - 0x-prefixed raw hex (the portal's "HEX Encoded" ECDSA key) -> fromStringECDSA
  * A bare 64-char hex key is ambiguous (ED25519 vs ECDSA), so it is rejected.
  */
-function parseKey(name: string, text: string): PrivateKey {
+// Generic over the PrivateKey class: @x402/hedera needs @hiero-ledger/sdk's PrivateKey,
+// the rest of the code uses @hashgraph/sdk's.
+interface KeyClass<K> {
+  fromStringDer(text: string): K;
+  fromStringECDSA(text: string): K;
+}
+
+export function parseKey<K = PrivateKey>(name: string, text: string, cls: KeyClass<K> = PrivateKey as unknown as KeyClass<K>): K {
   const s = text.trim();
   try {
-    if (/^0x[0-9a-fA-F]{64}$/.test(s)) return PrivateKey.fromStringECDSA(s.slice(2));
-    if (/^30[0-9a-fA-F]{60,}$/.test(s)) return PrivateKey.fromStringDer(s);
+    if (/^0x[0-9a-fA-F]{64}$/.test(s)) return cls.fromStringECDSA(s.slice(2));
+    if (/^30[0-9a-fA-F]{60,}$/.test(s)) return cls.fromStringDer(s);
   } catch {
     // fall through to the generic error; do not echo the key
   }

@@ -1,0 +1,51 @@
+// Step-3 check: show the unpaid 402, then Scout pays once via the x402 client.
+// Run (server running in another terminal): npx tsx scripts/test_pay.ts [url]
+//
+// Client pattern from the Blocky402 quickstart: x402Client + ExactHederaScheme(signer),
+// HBAR explicitly allowed via setSpendControls, wrapFetchWithPayment, settlement read
+// from the PAYMENT-RESPONSE header with x402HTTPClient.
+import { wrapFetchWithPayment, x402Client, x402HTTPClient } from "@x402/fetch";
+import { createClientHederaSigner, PrivateKey } from "@x402/hedera";
+import { ExactHederaScheme } from "@x402/hedera/exact/client";
+import { requireEnv } from "../src/config.js";
+import { parseKey } from "../src/hedera/client.js";
+import { hashscanTx } from "../src/hedera/mirror.js";
+import { getHbarUsd, usdCentsToTinybars } from "../src/hedera/transfer.js";
+
+async function main() {
+  const e = requireEnv(["SCOUT_ACCOUNT_ID", "SCOUT_PRIVATE_KEY", "PRICE_USD_CENTS", "PORT"]);
+  const url =
+    process.argv[2] ??
+    `http://localhost:${e.PORT}/verdict?pool=0x${"0".repeat(64)}&tickLower=-200&tickUpper=200&size_usd=10000&horizon_h=1`;
+
+  // 1) Unpaid request → expect 402 with payment requirements.
+  const unpaid = await fetch(url);
+  console.log(`unpaid GET → HTTP ${unpaid.status}`);
+  if (unpaid.status !== 402) throw new Error(`expected 402, got ${unpaid.status}: ${await unpaid.text()}`);
+
+  // 2) Paid request from Scout. Cap = 2× the expected price, so a misconfigured server can't overcharge.
+  const expected = usdCentsToTinybars(Number(e.PRICE_USD_CENTS), (await getHbarUsd()).hbarUsd);
+  const cap = (expected * 2n).toString();
+  const key = parseKey("SCOUT_PRIVATE_KEY", e.SCOUT_PRIVATE_KEY, PrivateKey);
+  const signer = createClientHederaSigner(e.SCOUT_ACCOUNT_ID, key, { network: "hedera:testnet" });
+  const client = new x402Client()
+    .register("hedera:*", new ExactHederaScheme(signer))
+    .setSpendControls({ allowedAssets: [{ network: "hedera:testnet", asset: "0.0.0", maxAmountPerPayment: cap }] });
+  const payFetch = wrapFetchWithPayment(fetch, client);
+
+  console.log(`scout ${e.SCOUT_ACCOUNT_ID} paying (expected ${expected} tinybar, cap ${cap})…`);
+  const paid = await payFetch(url);
+  const text = await paid.text();
+  console.log(`paid GET → HTTP ${paid.status}`);
+  if (!paid.ok) throw new Error(`paid request failed: ${text}`);
+
+  const settle = new x402HTTPClient(client).getPaymentSettleResponse((n) => paid.headers.get(n));
+  console.log(`\nverdict: ${text}`);
+  console.log(`payment: success=${settle.success} payer=${settle.payer} tx=${settle.transaction}`);
+  console.log(`  ${hashscanTx(settle.transaction)}`);
+}
+
+main().catch((err) => {
+  console.error(`[test_pay] FAILED: ${(err as Error).message}`);
+  process.exitCode = 1;
+});

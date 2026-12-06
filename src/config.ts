@@ -8,7 +8,7 @@ import dotenv from "dotenv";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 dotenv.config({ path: resolve(ROOT, ".env"), quiet: true });
 
 // ---- Business constants (not env) -------------------------------------------
@@ -50,6 +50,7 @@ const SPEC = {
     def: "3",
     check: (v: string) => (/^[1-9]\d*$/.test(v) ? null : "must be a positive integer"),
   },
+  POOLS_DIR: { def: "engine/pools" }, // relative to repo root
   PORT: { def: "4021", check: (v: string) => (/^\d{2,5}$/.test(v) ? null : "must be a port number") },
   // TODO(price-source): fixed HBAR/USD until the developer picks a live source.
   HBAR_USD: {

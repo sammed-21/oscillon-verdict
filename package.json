@@ -10,7 +10,9 @@
     "topic": "tsx scripts/create_topic.ts",
     "config:check": "tsx src/config.ts",
     "typecheck": "tsc --noEmit",
-    "server": "tsx src/server/index.ts"
+    "server": "tsx src/server/index.ts",
+    "test": "tsx --test src/server/verdict.test.ts",
+    "test:refuse": "tsx scripts/test_refuse.ts"
   },
   "dependencies": {
     "@hashgraph/sdk": "2.81.0",

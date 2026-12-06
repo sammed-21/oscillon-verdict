@@ -1,5 +1,6 @@
 // Step-3 check: show the unpaid 402, then Scout pays once via the x402 client.
-// Run (server running in another terminal): npx tsx scripts/test_pay.ts [url]
+// Run (server running in another terminal): npx tsx scripts/test_pay.ts [full verdict url]
+// Default URL: first POOL_IDS pool, ±50 tick spacings around its current tick, $10k, 1h.
 //
 // Client pattern from the Blocky402 quickstart: x402Client + ExactHederaScheme(signer),
 // HBAR explicitly allowed via setSpendControls, wrapFetchWithPayment, settlement read
@@ -10,18 +11,35 @@ import { ExactHederaScheme } from "@x402/hedera/exact/client";
 import { requireEnv } from "../src/config.js";
 import { parseKey } from "../src/hedera/client.js";
 import { hashscanTx } from "../src/hedera/mirror.js";
+import { loadPoolStats } from "../src/server/pools.js";
 import { getHbarUsd, usdCentsToTinybars } from "../src/hedera/transfer.js";
 
+/** First allowlisted pool, range = current tick ± 50 tick spacings, $10k, 1h. */
+async function defaultUrl(port: string, pool: string): Promise<string> {
+  const loaded = await loadPoolStats(pool);
+  if (!loaded.ok) throw new Error(`${pool}: ${loaded.reason} (pass a full URL as the first argument instead)`);
+  const { current_tick, tick_spacing } = loaded.stats;
+  const mid = Math.floor(current_tick / tick_spacing) * tick_spacing;
+  const q = new URLSearchParams({
+    pool,
+    tickLower: String(mid - 50 * tick_spacing),
+    tickUpper: String(mid + 50 * tick_spacing),
+    size_usd: "10000",
+    horizon_h: "1",
+  });
+  return `http://localhost:${port}/verdict?${q}`;
+}
+
 async function main() {
-  const e = requireEnv(["SCOUT_ACCOUNT_ID", "SCOUT_PRIVATE_KEY", "PRICE_USD_CENTS", "PORT"]);
-  const url =
-    process.argv[2] ??
-    `http://localhost:${e.PORT}/verdict?pool=0x${"0".repeat(64)}&tickLower=-200&tickUpper=200&size_usd=10000&horizon_h=1`;
+  const e = requireEnv(["SCOUT_ACCOUNT_ID", "SCOUT_PRIVATE_KEY", "PRICE_USD_CENTS", "PORT", "POOL_IDS"]);
+  const url = process.argv[2] ?? (await defaultUrl(e.PORT, e.POOL_IDS.split(",")[0]!.trim().toLowerCase()));
+  console.log(`GET ${url}`);
 
   // 1) Unpaid request → expect 402 with payment requirements.
   const unpaid = await fetch(url);
   console.log(`unpaid GET → HTTP ${unpaid.status}`);
   if (unpaid.status !== 402) throw new Error(`expected 402, got ${unpaid.status}: ${await unpaid.text()}`);
+  // (a 422 here means the gate refused: no payment is requested for refused quotes)
 
   // 2) Paid request from Scout. Cap = 2× the expected price, so a misconfigured server can't overcharge.
   const expected = usdCentsToTinybars(Number(e.PRICE_USD_CENTS), (await getHbarUsd()).hbarUsd);

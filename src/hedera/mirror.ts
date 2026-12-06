@@ -15,7 +15,14 @@ export function mirrorTxId(txId: string): string {
   return m ? `${m[1]}-${m[2]}-${m[3]!.padStart(9, "0")}` : txId;
 }
 
-export const hashscanTx = (txId: string): string => `${HASHSCAN}/transaction/${mirrorTxId(txId)}`;
+/** Either form → "0.0.123@1700000000.000000042", the transaction ID as HashScan displays it. */
+export function displayTxId(txId: string): string {
+  const m = /^(\d+\.\d+\.\d+)[@-](\d+)[.-](\d+)$/.exec(txId.trim());
+  if (!m) throw new Error(`[mirror] unrecognised transaction id "${txId}"`);
+  return `${m[1]}@${m[2]}.${m[3]!.padStart(9, "0")}`;
+}
+
+export const hashscanTx =(txId: string): string => `${HASHSCAN}/transaction/${mirrorTxId(txId)}`;
 export const hashscanTopic = (topicId: string): string => `${HASHSCAN}/topic/${topicId}`;
 export const hashscanAccount = (accountId: string): string => `${HASHSCAN}/account/${accountId}`;
 

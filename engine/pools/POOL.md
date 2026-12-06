@@ -21,7 +21,7 @@ Written by `engine/make_pool_stats.py`. Read by `src/server/verdict.ts` and Scou
   "lvr_ratio": "0.62",
   "samples": 0,
   "window_days": 7,
-  "ref_src": "pyth:ETH/USD",
+  "ref_src": "binance:ETHUSDT:1s",
   "stats_updated_at": "2026-12-05T00:00:00Z"
 }
 ```

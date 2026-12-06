@@ -27,7 +27,7 @@ Read each section in about 10 minutes now, and properly after the hackathon. The
 
 ## 3. The LVR engine: how replay works
 
-Inputs: a position (tickLower, tickUpper, L), the ordered list of swaps (from PoolManager Swap events), the reference price at each swap's timestamp (Pyth), and the pool's starting price.
+Inputs: a position (tickLower, tickUpper, L), the ordered list of swaps (from PoolManager Swap events), the reference price at each swap's timestamp (Binance ETHUSDT 1s close; USDT ≈ USD), and the pool's starting price.
 
 For each swap i, in order:
 1. The price moved from `p_before` (the previous swap's resulting price, or the start price) to `p_after` (from this swap's sqrtPriceX96).
@@ -90,4 +90,4 @@ No accounts, no API keys: payment *is* the authentication. Your rule: **do the c
 
 ## How it all connects (one picture in words)
 
-Buyer → (x402 payment on **Hedera**) → your server → verdict from **pool stats** (computed by the **LVR engine** from **Uniswap v4** data) → receipt on **HCS** → after the horizon, **replay** the real swaps vs **Pyth** → SETTLE on HCS → refund in **HBAR** if wrong → daily books on HCS → judges verify everything on **HashScan**.
+Buyer → (x402 payment on **Hedera**) → your server → verdict from **pool stats** (computed by the **LVR engine** from **Uniswap v4** data) → receipt on **HCS** → after the horizon, **replay** the real swaps vs **Binance ETHUSDT** → SETTLE on HCS → refund in **HBAR** if wrong → daily books on HCS → judges verify everything on **HashScan**.

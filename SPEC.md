@@ -60,7 +60,7 @@ oscillon-verdict/
     requirements.txt
     pools/                # <poolId>.json precomputed stats (hand-refreshed)
     fetch_swaps.py        # pull Uniswap v4 PoolManager Swap logs for a poolId and block range (Base)
-    reference.py          # Pyth ETH/USD price at timestamps (historical)
+    reference.py          # Binance ETHUSDT 1s close at timestamps (historical)
     replay.py             # pure replay: fees + LVR for a position over a swap list
     make_pool_stats.py    # computes pools/<id>.json (σ, volume, liquidity, fee, tick, lvr_ratio)
     settle.py             # finds due quotes → replay → outcome → bundle JSON + sha256 → SETTLE/REFUND
@@ -78,7 +78,7 @@ oscillon-verdict/
 - Hedera: `@hashgraph/sdk` (latest; pin the version you install).
 - x402 on Hedera: **find the correct packages in the Blocky402 docs (https://blocky402.com/) and Hedera's x402 examples, including Scaffold-HBAR templates (https://docs.hedera.com/solutions/tools/scaffold-hbar) and Hedera Skills (https://github.com/hedera-dev/hedera-skills).** Use their server-middleware and client patterns. Confirm whether settlement is **native HBAR or HTS USDC** on testnet; default to HBAR.
 - HTTP: Hono or Express (whichever the x402 example uses).
-- Python 3.11+: `web3` (Base RPC logs), `requests` (Pyth), `python-dotenv`. Use `Decimal` or Python ints for all money and price math.
+- Python 3.11+: `web3` (Base RPC logs), `requests` (Binance klines), `python-dotenv`. Use `Decimal` or Python ints for all money and price math.
 - Pin every version you install in package.json / requirements.txt.
 
 ## 6. Environment variables (.env.example)
@@ -97,7 +97,6 @@ BASE_RPC_URL=...                  # Base mainnet RPC (read-only; Uniswap v4 data
 POOLMANAGER_ADDRESS=...           # Uniswap v4 PoolManager on Base: look it up in Uniswap docs, do not guess
 STATEVIEW_ADDRESS=...             # Uniswap v4 StateView on Base: look it up in Uniswap docs
 POOL_IDS=0x...,0x...              # 2 allowlisted v4 poolIds (e.g. ETH/USDC)
-PYTH_FEED_ID_ETH_USD=...
 SETTLE_GIT_SHA=...                # filled by settle.py from `git rev-parse HEAD`
 ```
 
@@ -144,7 +143,7 @@ Each folder has its own `CLAUDE.md` describing its job, files, interfaces and ex
 ```
 SALE    {v,type:"SALE",quote_id,payer,payer_type:"external|self_demo",amount_tinybar,usd_cents,hbar_usd,payment_tx}
 QUOTE   {v,type:"QUOTE",id,pool,chain:"base",tickLower,tickUpper,size_usd,start_ts,horizon_h,
-         ref_src:"pyth:ETH/USD",settle_sha,verdict,exp_fees_usd,exp_lvr_usd,net_usd,breakeven_volume_usd}
+         ref_src:"binance:ETHUSDT:1s",settle_sha,verdict,exp_fees_usd,exp_lvr_usd,net_usd,breakeven_volume_usd}
 REFUSE  {v,type:"REFUSE",pool,reason}
 COST    {v,type:"COST",category:"data_input|network_hcs|network_schedule|hosting",to,amount_tinybar,usd_cents,tx,note}
 SETTLE_DUE {v,type:"SETTLE_DUE",window_start,window_end,quote_ids_hash}   # submitted by the scheduled transaction (§10.1)
@@ -166,7 +165,7 @@ Runs by hand or in a loop every 5 minutes. Must be **idempotent**.
 
 For each quote with `status=OPEN` and `now ≥ settle_after + 10min`:
 1. Map [start_ts, start_ts + horizon] to Base block numbers. Fetch all PoolManager `Swap` events for the poolId in that range, plus the pool state at the start block. **Verify the Swap event ABI from Uniswap v4 source; do not guess.** It includes the pool id, amounts, sqrtPriceX96, liquidity, tick and fee.
-2. Fetch the Pyth ETH/USD price at each swap's block timestamp. If any required price is missing → outcome `PUSH` with reason `ref_missing`.
+2. Fetch the Binance ETHUSDT 1s close (`binance:ETHUSDT:1s`) at each swap's block timestamp. If any required price is missing → outcome `PUSH` with reason `ref_missing`.
 3. Build the bundle `{quote, swaps, ref_prices, params, settle_sha}`, then compute `sha256` of its canonical JSON. Save to `bundles/<quote_id>.json`.
 4. `replay.py` (pure): see LEARN.md "LVR engine". Returns `fees_usd, lvr_usd, net_usd`.
 5. Outcome:

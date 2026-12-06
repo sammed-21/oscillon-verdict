@@ -23,7 +23,7 @@ export function syntheticStats(nowMs: number, over: Partial<PoolStats> = {}): Po
     lvr_ratio: "0.6",
     samples: 1000,
     window_days: 7,
-    ref_src: "pyth:ETH/USD",
+    ref_src: "binance:ETHUSDT:1s",
     stats_updated_at: new Date(nowMs - 10 * 60_000).toISOString(),
     ...over,
   };

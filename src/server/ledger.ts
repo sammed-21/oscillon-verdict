@@ -26,7 +26,7 @@ const quoteMsg = (r: QuoteRecord): QuoteMsg =>
     size_usd: r.request.size_usd,
     start_ts: r.start_ts,
     horizon_h: r.request.horizon_h,
-    ref_src: "pyth:ETH/USD",
+    ref_src: "binance:ETHUSDT:1s",
     settle_sha: r.settle_sha,
     verdict: r.verdict,
     ...r.numbers,

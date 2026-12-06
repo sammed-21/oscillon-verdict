@@ -83,7 +83,7 @@ Live figures only, read from the HCS topic by `scripts/pnl.ts`. External payers 
 **Self-demo (not revenue):** received _TODO_ · refunded _TODO_ · count _TODO_ (includes the forced-WRONG refund demo).
 
 ## Architecture
-Buyer agent → x402 (Blocky402) → verdict (replay engine on Uniswap v4 data) → HCS QUOTE → settle after the horizon (replay vs Pyth) → SETTLE → REFUND if wrong → P&L on HCS.
+Buyer agent → x402 (Blocky402) → verdict (replay engine on Uniswap v4 data) → HCS QUOTE → settle after the horizon (replay vs Binance ETHUSDT 1s) → SETTLE → REFUND if wrong → P&L on HCS.
 
 Each hourly settlement window is also locked in advance by a Hedera scheduled transaction with no admin key. At the deadline it publishes `SETTLE_DUE` to the topic. The cron settlement is the primary mechanism; the schedule just makes the deadline public and impossible to cancel.
 

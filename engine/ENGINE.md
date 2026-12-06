@@ -10,14 +10,14 @@ Read root `CLAUDE.md` §7 and §10, and `LEARN.md` §1–§4 (formulas). The dev
 
 ## Files
 - `fetch_swaps.py`: `fetch_swaps(pool_id, from_block, to_block) -> list[Swap]` from PoolManager `Swap` logs on Base (RPC `getLogs`, chunked by block range). `block_for_timestamp(ts)` by binary search. `pool_state_at(block)` via StateView (`getSlot0`, `getLiquidity`).
-- `reference.py`: `pyth_price_at(ts) -> Decimal | None` for ETH/USD (historical). Confirm the endpoint in the Pyth docs. Cache responses to disk. Return None if unavailable; never substitute another source.
+- `reference.py`: `ref_price_at(ts) -> Decimal | None`: Binance ETHUSDT 1s close (`binance:ETHUSDT:1s`), public klines endpoint, no key. Cache responses to disk. Return None if the candle is missing; never substitute another source.
 - `replay.py`: `replay(position, swaps, ref_prices, start_sqrt_price) -> {fees_usd, lvr_usd, net_usd, in_range_swaps}` per LEARN.md §3:
   - clip each price move to [pa, pb]
   - Δx = L(1/√b − 1/√a), Δy = L(√b − √a)
   - fee share = fee × in-range input × L/(L_active+L)
   - lvr_i = −(Δx·P_ref + Δy)
 - `make_pool_stats.py`: writes `pools/<poolId>.json`:
-  - `sigma_daily` (EWMA from Pyth over the last 7d)
+  - `sigma_daily` (EWMA from the Binance ETHUSDT reference over the last 7d)
   - `volume_usd_daily_in_typical_range`
   - `active_liquidity`, `fee_pips`, `current_tick`, `price`
   - `lvr_ratio` (realized replay LVR ÷ formula, last 7–30d)
